@@ -1,0 +1,66 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: codesync-backend
+  
+  datasource:
+    url: jdbc:postgresql://localhost:5432/codesync
+    username: postgres
+    password: postgres
+    driver-class-name: org.postgresql.Driver
+  
+  jpa:
+    hibernate:
+      ddl-auto: ${SPRING_JPA_HIBERNATE_DDL_AUTO:update}
+    show-sql: ${SPRING_JPA_SHOW_SQL:false}
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+        format_sql: true
+
+---
+spring:
+  config:
+    activate:
+      on-profile: h2
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
+
+  datasource:
+    url: jdbc:h2:mem:testdb
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ''
+
+  jpa:
+    database-platform: org.hibernate.dialect.H2Dialect
+    hibernate:
+      ddl-auto: create-drop
+    show-sql: true
+
+---
+
+jwt:
+  secret: ${JWT_SECRET:codesync-secret-key-for-jwt-token-generation-must-be-at-least-256-bits}
+  expiration: 900000
+  refresh-expiration: 604800000
+
+judge0:
+  api-url: ${JUDGE0_URL:https://judge0-ce.p.rapidapi.com}
+  api-key: ${JUDGE0_API_KEY}
+
+gemini:
+  api-key: ${GEMINI_API_KEY}
+  api-url: ${GEMINI_URL:https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent}
+
+logging:
+  level:
+    com.codesync: DEBUG
+    org.springframework.web: INFO
+    org.hibernate: INFO
+

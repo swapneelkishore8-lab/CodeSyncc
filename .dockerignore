@@ -1,0 +1,10 @@
+**/node_modules
+**/target
+**/dist
+.git
+.vscode
+.idea
+README.md
+.env
+.DS_Store
+
