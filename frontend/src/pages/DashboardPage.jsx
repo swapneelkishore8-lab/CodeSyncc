@@ -15,7 +15,8 @@ import AvatarStack from '../components/ui/AvatarStack'
 import StatusDot from '../components/ui/StatusDot'
 import Modal from '../components/ui/Modal'
 import { roomService } from '../services/roomService'
-import { LANGUAGES, DEFAULT_CODE } from '../utils/languages'
+import { useAuth } from '../hooks/useAuth'
+import { LANGUAGES, normalizeLanguageId } from '../utils/languages'
 import toast from 'react-hot-toast'
 
 // Sidebar Component
@@ -270,7 +271,7 @@ function CreateRoomModal({ isOpen, onClose, onCreate }) {
           <input
             type="text"
             value={formData.name}
-            onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+            onChange={(e) => setFormData(prev => ({ ...prev, name: e.target.value }))}
             placeholder="My Awesome Room"
             required
             style={{
@@ -303,7 +304,10 @@ function CreateRoomModal({ isOpen, onClose, onCreate }) {
               <button
                 key={lang.id}
                 type="button"
-                onClick={() => setFormData({ ...formData, language: lang.monacoId })}
+                onClick={(e) => {
+                  e.preventDefault();
+                  setFormData(prev => ({ ...prev, language: lang.monacoId }));
+                }}
                 style={{
                   padding: '12px',
                   borderRadius: '8px',
@@ -324,8 +328,8 @@ function CreateRoomModal({ isOpen, onClose, onCreate }) {
                   transition: 'all 150ms ease'
                 }}
               >
-                <span style={{ fontSize: '1.25rem' }}>{lang.icon}</span>
-                <span style={{ fontSize: '0.75rem', fontWeight: 500 }}>{lang.name}</span>
+                <span style={{ fontSize: '1.25rem', pointerEvents: 'none' }}>{lang.icon}</span>
+                <span style={{ fontSize: '0.75rem', fontWeight: 500, pointerEvents: 'none' }}>{lang.name}</span>
               </button>
             ))}
           </div>
@@ -383,7 +387,7 @@ function CreateRoomModal({ isOpen, onClose, onCreate }) {
             min="2"
             max="20"
             value={formData.maxParticipants}
-            onChange={(e) => setFormData({ ...formData, maxParticipants: parseInt(e.target.value) })}
+            onChange={(e) => setFormData(prev => ({ ...prev, maxParticipants: parseInt(e.target.value) }))}
             style={{
               width: '100%',
               accentColor: 'var(--accent-green)'
@@ -408,14 +412,12 @@ function CreateRoomModal({ isOpen, onClose, onCreate }) {
 // Main Dashboard Component
 export default function DashboardPage() {
   const navigate = useNavigate()
+  const { user, logout } = useAuth()
   const [activeTab, setActiveTab] = useState('my-rooms')
   const [rooms, setRooms] = useState([])
   const [publicRooms, setPublicRooms] = useState([])
   const [loading, setLoading] = useState(true)
   const [createModalOpen, setCreateModalOpen] = useState(false)
-  
-  // Mock user data - in real app, get from auth context
-  const user = JSON.parse(localStorage.getItem('user') || '{"username": "developer"}')
 
   useEffect(() => {
     loadRooms()
@@ -438,7 +440,10 @@ export default function DashboardPage() {
   }
 
   const handleCreateRoom = async (roomData) => {
-    const room = await roomService.createRoom(roomData)
+    const room = await roomService.createRoom({
+      ...roomData,
+      language: normalizeLanguageId(roomData.language),
+    })
     setRooms([...rooms, { ...room, participantCount: 1 }])
     toast.success('Room created!')
     navigate(`/room/${room.roomCode}`)
@@ -460,8 +465,7 @@ export default function DashboardPage() {
   }
 
   const handleLogout = () => {
-    localStorage.removeItem('token')
-    localStorage.removeItem('user')
+    logout()
     navigate('/')
   }
 

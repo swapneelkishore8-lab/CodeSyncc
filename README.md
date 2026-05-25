@@ -51,30 +51,26 @@ npm run dev
 
 The frontend will start at `http://localhost:5173`
 
-### Option 1: Docker Compose (Recommended for Production)
+### Production Deployment
 
-1. Copy env template:
+| Setup | Guide |
+|-------|--------|
+| **Vercel (frontend) + Render (API + DB)** | **[DEPLOYMENT_VERCEL_RENDER.md](./DEPLOYMENT_VERCEL_RENDER.md)** ← recommended for cloud |
+| **Single server (Docker Compose)** | **[DEPLOYMENT.md](./DEPLOYMENT.md)** |
+
+Quick start:
+
 ```bash
 cp .env.example .env
+# Edit .env — set POSTGRES_PASSWORD, JWT_SECRET, FRONTEND_URL
+chmod +x scripts/deploy.sh
+./scripts/deploy.sh
 ```
 
-2. Edit `.env` with your secrets:
-   - `POSTGRES_PASSWORD`
-   - `JWT_SECRET` (32+ bytes)
-   - `GEMINI_API_KEY`, `JUDGE0_API_KEY` (optional)
+- **App:** http://localhost  
+- **Logs:** `docker compose logs -f`
 
-3. Build & start:
-```bash
-docker compose up --build -d
-```
-
-Services:
-- Frontend: http://localhost (nginx static)
-- Backend: http://localhost:8080
-- Postgres: localhost:5432
-- Logs: `docker compose logs -f`
-
-**Local Dev (override):** `docker compose up` (uses H2)
+**Local Dev (H2, no Docker):** see DEPLOYMENT.md “Local development” section
 
 ### Option 2: Local Development (no Docker)
 

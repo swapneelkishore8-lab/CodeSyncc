@@ -1,5 +1,6 @@
 export default function StatusDot({ status = 'offline', size = 'md', pulse = false }) {
   const sizes = {
+    xs: '5px',
     sm: '6px',
     md: '8px',
     lg: '12px'

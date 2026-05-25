@@ -9,6 +9,7 @@ import com.codesync.model.User;
 import com.codesync.repository.RoomParticipantRepository;
 import com.codesync.repository.RoomRepository;
 import com.codesync.repository.UserRepository;
+import com.codesync.util.LanguageDefaults;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,12 +37,14 @@ public class RoomService {
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
         String roomCode = generateUniqueRoomCode();
+        String language = LanguageDefaults.normalize(request.getLanguage());
 
         Room room = Room.builder()
                 .roomCode(roomCode)
                 .name(request.getName())
                 .owner(owner)
-                .language(request.getLanguage())
+                .language(language)
+                .currentCode(LanguageDefaults.getDefaultCode(language))
                 .isPublic(request.getIsPublic())
                 .maxParticipants(request.getMaxParticipants())
                 .build();
@@ -166,7 +169,7 @@ public class RoomService {
                 .id(room.getId())
                 .roomCode(room.getRoomCode())
                 .name(room.getName())
-                .language(room.getLanguage())
+                .language(LanguageDefaults.normalize(room.getLanguage()))
                 .isPublic(room.getIsPublic())
                 .maxParticipants(room.getMaxParticipants())
                 .currentCode(room.getCurrentCode())

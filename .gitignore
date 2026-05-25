@@ -8,5 +8,11 @@ frontend/dist/
 .vscode/settings.json
 .idea/
 *.log
-Dockerfile*
+
+# Local test scripts (not needed in production deploy)
+frontend/test_axios.js
+frontend/test_ui.cjs
+
+# Accidental stray folder (do not commit)
+?nbackend/
 

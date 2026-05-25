@@ -1,7 +1,7 @@
-import { getLanguageByName } from '../../utils/languages'
+import { getLanguageByMonacoId, getLanguageByName } from '../../utils/languages'
 
 export default function LanguageBadge({ language, size = 'sm' }) {
-  const lang = getLanguageByName(language)
+  const lang = getLanguageByMonacoId(language) || getLanguageByName(language)
   
   const sizes = {
     xs: { padding: '2px 6px', fontSize: '0.625rem' },

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import { io } from 'socket.io-client'
+import { getWebSocketBaseUrl } from '../config/env.js'
 
 export function useWebSocket(roomId, user) {
   const socketRef = useRef(null)
@@ -11,7 +12,7 @@ export function useWebSocket(roomId, user) {
     if (!roomId || !user) return
 
     // Connect to WebSocket
-    const socket = io(window.location.origin, {
+    const socket = io(getWebSocketBaseUrl() || window.location.origin, {
       path: '/ws',
       transports: ['websocket'],
       auth: {

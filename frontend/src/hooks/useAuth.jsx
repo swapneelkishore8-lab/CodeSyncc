@@ -13,10 +13,13 @@ export function AuthProvider({ children }) {
     if (token) {
       authService.getMe()
         .then(data => {
+          localStorage.setItem('user', JSON.stringify(data))
           setUser(data)
         })
         .catch(() => {
           localStorage.removeItem('token')
+          localStorage.removeItem('refreshToken')
+          localStorage.removeItem('user')
         })
         .finally(() => {
           setLoading(false)
@@ -30,6 +33,7 @@ export function AuthProvider({ children }) {
     const data = await authService.login({ email, password })
     localStorage.setItem('token', data.token)
     localStorage.setItem('refreshToken', data.refreshToken)
+    localStorage.setItem('user', JSON.stringify(data.user))
     setUser(data.user)
     return data
   }
@@ -38,6 +42,7 @@ export function AuthProvider({ children }) {
     const data = await authService.register({ username, email, password })
     localStorage.setItem('token', data.token)
     localStorage.setItem('refreshToken', data.refreshToken)
+    localStorage.setItem('user', JSON.stringify(data.user))
     setUser(data.user)
     return data
   }
@@ -45,6 +50,8 @@ export function AuthProvider({ children }) {
 
   const logout = () => {
     localStorage.removeItem('token')
+    localStorage.removeItem('refreshToken')
+    localStorage.removeItem('user')
     setUser(null)
   }
 

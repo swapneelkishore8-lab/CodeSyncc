@@ -1,0 +1,12 @@
+# Local Docker dev with in-memory H2 (no Postgres required)
+# Usage: docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+
+services:
+  backend:
+    environment:
+      SPRING_PROFILES_ACTIVE: h2
+    depends_on: []
+
+  postgres:
+    profiles:
+      - donotstart

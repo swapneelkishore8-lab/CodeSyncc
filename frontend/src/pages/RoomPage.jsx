@@ -15,7 +15,7 @@ import StatusDot from '../components/ui/StatusDot'
 import { roomService } from '../services/roomService'
 import { executeService } from '../services/executeService'
 import { aiService } from '../services/aiService'
-import { LANGUAGES, DEFAULT_CODE, getCursorColor } from '../utils/languages'
+import { getDefaultCode, getCursorColor, normalizeLanguageId } from '../utils/languages'
 import toast from 'react-hot-toast'
 
 // Custom Monaco Editor Theme
@@ -490,14 +490,40 @@ function AiPanel({ code, language }) {
 }
 
 // Output Panel Component
-function OutputPanel({ output, status, stats, onClear, stdin, setStdin }) {
-  const [activeTab, setActiveTab] = useState('output')
+function OutputPanel({
+  output,
+  status,
+  stats,
+  onClear,
+  waitingForInput,
+  runtimeInput,
+  setRuntimeInput,
+  onSubmitRuntimeInput,
+  running,
+}) {
+  const outputRef = useRef(null)
+
+  useEffect(() => {
+    if (outputRef.current) {
+      outputRef.current.scrollTop = outputRef.current.scrollHeight
+    }
+  }, [output, waitingForInput])
+
+  const handleRuntimeKeyDown = (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault()
+      onSubmitRuntimeInput()
+    }
+  }
 
   const getStatusColor = () => {
     switch (status) {
       case 'accepted': return 'var(--accent-green)'
-      case 'error': return 'var(--danger)'
+      case 'error':
+      case 'runtime error':
+      case 'compilation error': return 'var(--danger)'
       case 'running': return 'var(--warning)'
+      case 'waiting_input': return 'var(--accent-cyan)'
       default: return 'var(--text-muted)'
     }
   }
@@ -505,10 +531,19 @@ function OutputPanel({ output, status, stats, onClear, stdin, setStdin }) {
   const getStatusIcon = () => {
     switch (status) {
       case 'accepted': return '✅'
-      case 'error': return '❌'
+      case 'error':
+      case 'runtime error':
+      case 'compilation error': return '❌'
       case 'running': return '⏳'
+      case 'waiting_input': return '⌨️'
       default: return '📝'
     }
+  }
+
+  const getStatusLabel = () => {
+    if (!status) return ''
+    if (status === 'waiting_input') return 'Waiting for input'
+    return status.charAt(0).toUpperCase() + status.slice(1)
   }
 
   return (
@@ -519,102 +554,135 @@ function OutputPanel({ output, status, stats, onClear, stdin, setStdin }) {
       background: 'var(--bg-surface)',
       borderLeft: '1px solid var(--border)'
     }}>
-      {/* Tabs */}
+      {/* Header */}
       <div style={{
         display: 'flex',
         borderBottom: '1px solid var(--border)',
-        background: 'var(--bg-card)'
+        background: 'var(--bg-card)',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '12px 16px'
       }}>
-        {['Output', 'Input', 'Console'].map((tab) => (
-          <button
-            key={tab}
-            onClick={() => setActiveTab(tab.toLowerCase())}
-            style={{
-              padding: '12px 16px',
-              background: activeTab === tab.toLowerCase() ? 'var(--bg-surface)' : 'transparent',
-              border: 'none',
-              borderBottom: activeTab === tab.toLowerCase() ? '2px solid var(--accent-green)' : '2px solid transparent',
-              color: activeTab === tab.toLowerCase() ? 'var(--text-primary)' : 'var(--text-muted)',
-              cursor: 'pointer',
-              fontSize: '0.875rem',
-              fontWeight: 500
-            }}
-          >
-            {tab}
-          </button>
-        ))}
-        <div style={{ marginLeft: 'auto', padding: '12px 16px' }}>
-          {status && (
-            <span style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '6px',
-              fontSize: '0.75rem',
-              fontWeight: 600,
-              color: getStatusColor()
-            }}>
-              <span>{getStatusIcon()}</span>
-              {status.charAt(0).toUpperCase() + status.slice(1)}
-            </span>
-          )}
-        </div>
+        <span style={{
+          fontSize: '0.875rem',
+          fontWeight: 600,
+          color: 'var(--text-primary)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '8px'
+        }}>
+          <Terminal size={16} /> Output
+        </span>
+        {status && (
+          <span style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            fontSize: '0.75rem',
+            fontWeight: 600,
+            color: getStatusColor()
+          }}>
+            <span>{getStatusIcon()}</span>
+            {getStatusLabel()}
+          </span>
+        )}
       </div>
 
       {/* Output Content */}
-      <div style={{
-        flex: 1,
-        overflow: 'auto',
-        padding: '16px',
-        fontFamily: 'var(--font-mono)',
-        fontSize: '0.875rem',
-        background: '#0d0d12'
-      }}>
-        {activeTab === 'input' ? (
-          <textarea
-            value={stdin}
-            onChange={(e) => setStdin(e.target.value)}
-            placeholder="Enter standard input here..."
-            spellCheck="false"
-            style={{
-              width: '100%',
-              height: '100%',
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-primary)',
-              fontFamily: 'inherit',
-              fontSize: 'inherit',
-              resize: 'none',
-              outline: 'none',
-              padding: '0'
-            }}
-          />
-        ) : activeTab === 'output' ? (
-          output ? (
-            <pre style={{ 
-              margin: 0, 
-              whiteSpace: 'pre-wrap', 
-              wordBreak: 'break-word',
-              color: status === 'error' ? 'var(--danger)' : 'var(--text-primary)'
-            }}>
-              {output}
-            </pre>
-          ) : (
-            <div style={{
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              height: '100%',
-              color: 'var(--text-muted)'
-            }}>
-              <Terminal size={32} style={{ marginBottom: '8px', opacity: 0.5 }} />
-              <span style={{ fontSize: '0.875rem' }}>Run your code to see output</span>
-            </div>
-          )
+      <div
+        ref={outputRef}
+        style={{
+          flex: 1,
+          overflow: 'auto',
+          padding: '16px',
+          fontFamily: 'var(--font-mono)',
+          fontSize: '0.875rem',
+          background: '#0d0d12'
+        }}
+      >
+        {output ? (
+          <pre style={{
+            margin: 0,
+            whiteSpace: 'pre-wrap',
+            wordBreak: 'break-word',
+            color: ['error', 'runtime error', 'compilation error'].includes(status)
+              ? 'var(--danger)'
+              : 'var(--text-primary)'
+          }}>
+            {output}
+          </pre>
         ) : (
-          <div style={{ padding: '0', color: 'var(--text-muted)' }}>Console output...</div>
+          <div style={{
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
+            height: '100%',
+            color: 'var(--text-muted)'
+          }}>
+            <Terminal size={32} style={{ marginBottom: '8px', opacity: 0.5 }} />
+            <span style={{ fontSize: '0.875rem' }}>Run your code to see output</span>
+            <span style={{ fontSize: '0.75rem', marginTop: '8px', opacity: 0.7 }}>
+              Input will appear here when your program asks for it
+            </span>
+          </div>
         )}
       </div>
+
+      {/* Runtime stdin — shown only when program is waiting for input */}
+      {waitingForInput && (
+        <div style={{
+          padding: '12px 16px',
+          borderTop: '1px solid var(--border)',
+          background: 'var(--bg-card)'
+        }}>
+          <div style={{
+            fontSize: '0.75rem',
+            color: 'var(--accent-cyan)',
+            marginBottom: '8px',
+            fontWeight: 600
+          }}>
+            Program is waiting for your input
+          </div>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <span style={{
+              color: 'var(--accent-green)',
+              fontFamily: 'var(--font-mono)',
+              fontSize: '0.875rem',
+              paddingTop: '10px'
+            }}>›</span>
+            <input
+              type="text"
+              value={runtimeInput}
+              onChange={(e) => setRuntimeInput(e.target.value)}
+              onKeyDown={handleRuntimeKeyDown}
+              placeholder="Type input and press Enter..."
+              autoFocus
+              disabled={running}
+              style={{
+                flex: 1,
+                padding: '10px 12px',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--accent-cyan)',
+                borderRadius: '8px',
+                color: 'var(--text-primary)',
+                fontFamily: 'var(--font-mono)',
+                fontSize: '0.875rem',
+                outline: 'none'
+              }}
+            />
+            <GlowButton
+              variant="primary"
+              size="sm"
+              onClick={onSubmitRuntimeInput}
+              loading={running}
+              disabled={running}
+            >
+              Send
+            </GlowButton>
+          </div>
+        </div>
+      )}
 
       {/* Stats */}
       {stats && (
@@ -671,11 +739,13 @@ export default function RoomPage() {
   const [participants, setParticipants] = useState([])
   const [messages, setMessages] = useState([])
   const [typingUsers, setTypingUsers] = useState([])
-  const [stdin, setStdin] = useState('')
+  const [runtimeInput, setRuntimeInput] = useState('')
+  const [waitingForInput, setWaitingForInput] = useState(false)
   const [output, setOutput] = useState('')
   const [outputStatus, setOutputStatus] = useState(null)
   const [executionStats, setExecutionStats] = useState(null)
   const [running, setRunning] = useState(false)
+  const executionSessionRef = useRef(null)
   const [connected, setConnected] = useState(false)
   const [loading, setLoading] = useState(true)
   const [chatOpen, setChatOpen] = useState(true)
@@ -689,24 +759,32 @@ export default function RoomPage() {
     loadRoom()
   }, [roomId])
 
+  useEffect(() => {
+    return () => {
+      if (executionSessionRef.current) {
+        executeService.stopInteractive(executionSessionRef.current).catch(() => {})
+        executionSessionRef.current = null
+      }
+    }
+  }, [])
+
   const loadRoom = async () => {
     setLoading(true)
     try {
+      await roomService.joinRoom(roomId).catch(() => {})
       const roomData = await roomService.getRoom(roomId)
-      setRoom(roomData)
-      setCode(roomData.currentCode || DEFAULT_CODE[javascript] || DEFAULT_CODE.javascript)
-      setLanguage(roomData.language || 'javascript')
+      const roomLanguage = normalizeLanguageId(roomData.language)
+      setRoom({ ...roomData, language: roomLanguage })
+      setLanguage(roomLanguage)
+      const starterCode = roomData.currentCode?.trim()
+        ? roomData.currentCode
+        : getDefaultCode(roomLanguage)
+      setCode(starterCode)
       setConnected(true)
     } catch (error) {
-      // For demo, create mock room
-      setRoom({
-        id: roomId,
-        name: `Room ${roomId}`,
-        roomCode: roomId,
-        language: 'javascript'
-      })
-      setCode(DEFAULT_CODE.javascript)
-      setConnected(true)
+      console.error('Failed to load room:', error)
+      toast.error('Failed to load room')
+      navigate('/dashboard')
     } finally {
       setLoading(false)
     }
@@ -722,29 +800,77 @@ export default function RoomPage() {
     }
   }
 
-  // Run code
+  const applyExecutionResult = (result) => {
+    const status = (result.status || '').toLowerCase()
+    setOutput(result.output || result.stderr || result.stdout || '')
+    setOutputStatus(status || 'accepted')
+    setWaitingForInput(result.waitingForInput || status === 'waiting_input')
+    setExecutionStats(
+      result.time
+        ? { time: `${Math.round(result.time)}ms`, memory: result.memory ? `${result.memory}KB` : undefined }
+        : null
+    )
+
+    if (result.sessionId) {
+      executionSessionRef.current = result.sessionId
+    }
+
+    if (status === 'accepted') {
+      executionSessionRef.current = null
+      toast.success('Code executed successfully!')
+    } else if (status === 'waiting_input') {
+      setRuntimeInput('')
+    } else if (status === 'compilation error' || status === 'runtime error' || status === 'error') {
+      executionSessionRef.current = null
+    }
+  }
+
+  // Run code — interactive when program reads stdin, batch otherwise
   const handleRunCode = async () => {
+    if (executionSessionRef.current) {
+      await executeService.stopInteractive(executionSessionRef.current).catch(() => {})
+      executionSessionRef.current = null
+    }
+
     setRunning(true)
     setOutputStatus('running')
     setRightPanelTab('output')
+    setWaitingForInput(false)
+    setRuntimeInput('')
     setOutput('Running code...\n')
-    
+    setExecutionStats(null)
+
     try {
-      const result = await executeService.executeCode(code, language, stdin)
-      setOutput(result.output || result.stderr || 'No output')
-      setOutputStatus(result.status?.toLowerCase() || 'accepted')
-      setExecutionStats({
-        time: result.time ? `${result.time}ms` : undefined,
-        memory: result.memory ? `${result.memory}KB` : undefined
-      })
-      
-      if (result.status === 'accepted') {
-        toast.success('Code executed successfully!')
-      }
+      const result = await executeService.startInteractive(code, language)
+      applyExecutionResult(result)
     } catch (error) {
-      setOutput(error.response?.data?.output || 'Error executing code')
+      setOutput(error.response?.data?.output || error.message || 'Error executing code')
       setOutputStatus('error')
+      setWaitingForInput(false)
+      executionSessionRef.current = null
       toast.error('Execution failed')
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  const handleSubmitRuntimeInput = async () => {
+    if (!executionSessionRef.current || running) return
+
+    setRunning(true)
+    try {
+      const result = await executeService.submitInteractiveInput(
+        executionSessionRef.current,
+        runtimeInput
+      )
+      setRuntimeInput('')
+      applyExecutionResult(result)
+    } catch (error) {
+      setOutput((prev) => `${prev}\n${error.response?.data?.output || error.message || 'Input failed'}`)
+      setOutputStatus('error')
+      setWaitingForInput(false)
+      executionSessionRef.current = null
+      toast.error('Failed to send input')
     } finally {
       setRunning(false)
     }
@@ -773,10 +899,16 @@ export default function RoomPage() {
   }
 
   // Clear output
-  const handleClearOutput = () => {
+  const handleClearOutput = async () => {
+    if (executionSessionRef.current) {
+      await executeService.stopInteractive(executionSessionRef.current).catch(() => {})
+      executionSessionRef.current = null
+    }
     setOutput('')
     setOutputStatus(null)
     setExecutionStats(null)
+    setWaitingForInput(false)
+    setRuntimeInput('')
   }
 
   if (loading) {
@@ -825,15 +957,14 @@ export default function RoomPage() {
           minWidth: 0
         }}>
           <Editor
+            key={language}
             height="100%"
             language={language}
             value={code}
             onChange={handleCodeChange}
             theme="codesync"
-            onMount={(editor) => {
+            onMount={(editor, monaco) => {
               editorRef.current = editor
-              
-              // Define custom theme
               monaco.editor.defineTheme('codesync', codesyncTheme)
               monaco.editor.setTheme('codesync')
             }}
@@ -945,8 +1076,11 @@ export default function RoomPage() {
                 status={outputStatus}
                 stats={executionStats}
                 onClear={handleClearOutput}
-                stdin={stdin}
-                setStdin={setStdin}
+                waitingForInput={waitingForInput}
+                runtimeInput={runtimeInput}
+                setRuntimeInput={setRuntimeInput}
+                onSubmitRuntimeInput={handleSubmitRuntimeInput}
+                running={running}
               />
             ) : (
               <AiPanel code={code} language={language} />

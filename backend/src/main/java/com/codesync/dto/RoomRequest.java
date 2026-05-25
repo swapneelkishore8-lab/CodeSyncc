@@ -10,7 +10,8 @@ public class RoomRequest {
     @Size(min = 1, max = 100, message = "Room name must be between 1 and 100 characters")
     private String name;
 
-    private String language = "javascript";
+    @NotBlank(message = "Language is required")
+    private String language;
 
     private Boolean isPublic = true;
 

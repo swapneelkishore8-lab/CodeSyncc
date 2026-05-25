@@ -7,8 +7,30 @@ export const LANGUAGES = [
   { id: 60, name: 'Go', icon: '🐹', color: '#00ACD7', ext: '.go', monacoId: 'go' },
 ]
 
+export const SUPPORTED_LANGUAGE_IDS = LANGUAGES.map((lang) => lang.monacoId)
+
+const LANGUAGE_ALIASES = {
+  nodejs: 'javascript',
+  node: 'javascript',
+  js: 'javascript',
+  'c++': 'cpp',
+  cplusplus: 'cpp',
+  py: 'python',
+  golang: 'go',
+  ts: 'typescript',
+}
+
+export const normalizeLanguageId = (language) => {
+  if (!language) return 'javascript'
+  const normalized = String(language).trim().toLowerCase()
+  const id = LANGUAGE_ALIASES[normalized] || normalized
+  return SUPPORTED_LANGUAGE_IDS.includes(id) ? id : 'javascript'
+}
+
 export const getLanguageById = (id) => LANGUAGES.find(lang => lang.id === id)
-export const getLanguageByName = (name) => LANGUAGES.find(lang => lang.name.toLowerCase() === name.toLowerCase())
+export const getLanguageByName = (name) => LANGUAGES.find(lang => lang.name.toLowerCase() === name?.toLowerCase())
+export const getLanguageByMonacoId = (monacoId) =>
+  LANGUAGES.find(lang => lang.monacoId === normalizeLanguageId(monacoId))
 
 export const DEFAULT_CODE = {
   python: `# Welcome to CodeSync!
@@ -16,8 +38,7 @@ export const DEFAULT_CODE = {
 
 def main():
     print("Hello, CodeSync!")
-    name = input("Enter your name: ")
-    print(f"Welcome, {name}!")
+    print("Welcome to real-time collaboration!")
 
 if __name__ == "__main__":
     main()
@@ -27,8 +48,7 @@ if __name__ == "__main__":
 
 function main() {
   console.log("Hello, CodeSync!");
-  const name = prompt("Enter your name: ");
-  console.log(\`Welcome, \${name}!\`);
+  console.log("Welcome to real-time collaboration!");
 }
 
 main();
@@ -36,16 +56,10 @@ main();
   java: `// Welcome to CodeSync!
 // Start coding together in real-time
 
-import java.util.Scanner;
-
 public class Main {
     public static void main(String[] args) {
         System.out.println("Hello, CodeSync!");
-        Scanner scanner = new Scanner(System.in);
-        System.out.print("Enter your name: ");
-        String name = scanner.nextLine();
-        System.out.println("Welcome, " + name + "!");
-        scanner.close();
+        System.out.println("Welcome to real-time collaboration!");
     }
 }
 `,
@@ -53,15 +67,11 @@ public class Main {
 // Start coding together in real-time
 
 #include <iostream>
-#include <string>
 using namespace std;
 
 int main() {
     cout << "Hello, CodeSync!" << endl;
-    cout << "Enter your name: ";
-    string name;
-    getline(cin, name);
-    cout << "Welcome, " << name << "!" << endl;
+    cout << "Welcome to real-time collaboration!" << endl;
     return 0;
 }
 `,
@@ -70,8 +80,7 @@ int main() {
 
 function main(): void {
   console.log("Hello, CodeSync!");
-  const name = prompt("Enter your name: ");
-  console.log(\`Welcome, \${name}!\`);
+  console.log("Welcome to real-time collaboration!");
 }
 
 main();
@@ -85,12 +94,14 @@ import "fmt"
 
 func main() {
     fmt.Println("Hello, CodeSync!")
-    var name string
-    fmt.Print("Enter your name: ")
-    fmt.Scanln(&name)
-    fmt.Printf("Welcome, %s!\\n", name)
+    fmt.Println("Welcome to real-time collaboration!")
 }
 `
+}
+
+export const getDefaultCode = (language) => {
+  const id = normalizeLanguageId(language)
+  return DEFAULT_CODE[id] || DEFAULT_CODE.javascript
 }
 
 // Cursor colors for collaboration
